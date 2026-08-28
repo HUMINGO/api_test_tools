@@ -145,12 +145,14 @@ function renderResponse(response) {
   $('#responseBody').innerHTML = `<pre>${escapeHtml(formattedBody(response))}${response.truncated ? '\n\n[内容超过 10 MB，已截断]' : ''}</pre>`;
   $('#responseHeadersCount').textContent = response.headers.length;
   $('#responseHeaders').innerHTML = `<table class="header-table">${response.headers.map(([k,v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join('')}</table>`;
+  $('#copyResponseBtn').disabled = false;
 }
 function resetResponse() {
   state.response = null;
   $('#responseMeta').className = 'response-meta muted';
   $('#responseMeta').textContent = '发送请求后将在这里显示结果';
   $('#responseHeadersCount').textContent = '0';
+  $('#copyResponseBtn').disabled = true;
   $('#responseBody').innerHTML = '<div class="response-placeholder"><span>↗</span><p>输入请求地址，然后点击“发送”</p></div>';
   $('#responseHeaders').innerHTML = '';
   $('#responseBody').classList.remove('hidden');
@@ -158,6 +160,22 @@ function resetResponse() {
   $$('#responseTabs button').forEach(button => button.classList.toggle('active', button.dataset.responseTab === 'body'));
 }
 function formatBytes(bytes) { if (bytes < 1024) return `${bytes} B`; if (bytes < 1048576) return `${(bytes/1024).toFixed(1)} KB`; return `${(bytes/1048576).toFixed(1)} MB`; }
+
+async function copyResponseBody() {
+  if (!state.response) return;
+  const content = formattedBody(state.response);
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(content);
+    else {
+      const textarea = document.createElement('textarea');
+      textarea.value = content; textarea.style.position = 'fixed'; textarea.style.opacity = '0';
+      document.body.appendChild(textarea); textarea.select();
+      if (!document.execCommand('copy')) throw new Error('浏览器拒绝复制');
+      textarea.remove();
+    }
+    toast('响应体已复制');
+  } catch { toast('复制失败，请检查浏览器剪贴板权限', true); }
+}
 
 async function sendRequest() {
   capture(); const item = active();
@@ -196,10 +214,11 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$
 $('#saveBtn').onclick = () => { capture(); saveStorage(); renderList(); toast('接口配置已保存'); };
 $('#deleteBtn').onclick = () => { if (state.items.length === 1) return toast('至少保留一条接口配置', true); const index = state.items.findIndex(x => x.id === state.activeId); state.items.splice(index, 1); state.activeId = state.items[Math.max(0, index - 1)].id; saveStorage(); renderAll(); toast('接口配置已删除'); };
 $('#sendBtn').onclick = sendRequest; $('#urlInput').onkeydown = e => { if (e.key === 'Enter') sendRequest(); };
+$('#copyResponseBtn').onclick = copyResponseBody;
 $('#searchInput').oninput = renderList; $('#methodSelect').onchange = updateMethodUI;
 $$('#requestTabs button').forEach(btn => btn.onclick = () => switchRequestTab(btn.dataset.tab));
 $$('.add-row').forEach(btn => btn.onclick = () => { const type = btn.dataset.add; captureRows(type); active()[type].push({enabled:true,key:'',value:''}); renderRows(type, active()[type]); $(`#${type}Editor .kv-row:last-child .kv-key`).focus(); });
 $$('[name=bodyType]').forEach(radio => radio.onchange = updateBodyUI);
-$$('#responseTabs button').forEach(btn => btn.onclick = () => { const body = btn.dataset.responseTab === 'body'; $$('#responseTabs button').forEach(b => b.classList.toggle('active', b === btn)); $('#responseBody').classList.toggle('hidden', !body); $('#responseHeaders').classList.toggle('hidden', body); });
+$$('#responseTabs button[data-response-tab]').forEach(btn => btn.onclick = () => { const body = btn.dataset.responseTab === 'body'; $$('#responseTabs button[data-response-tab]').forEach(b => b.classList.toggle('active', b === btn)); $('#responseBody').classList.toggle('hidden', !body); $('#responseHeaders').classList.toggle('hidden', body); });
 
 loadStorage(); renderAll();
