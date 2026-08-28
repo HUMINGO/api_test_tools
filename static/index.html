@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API 调试台</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">A</span><div><strong>API 调试台</strong><small>Local Workbench</small></div></div>
+      <button id="newBtn" class="primary full">＋ 新建接口</button>
+      <div class="search-wrap"><input id="searchInput" placeholder="搜索接口名称或 URL"></div>
+      <div id="collectionList" class="collection-list"></div>
+      <div class="sidebar-foot">配置仅保存在当前浏览器</div>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <input id="nameInput" class="name-input" value="未命名接口" aria-label="接口名称">
+        <div class="top-actions">
+          <button id="importBtn" class="ghost import-action">⇩ 导入日志</button>
+          <button id="deleteBtn" class="ghost danger">删除</button>
+          <button id="saveBtn" class="ghost">保存</button>
+        </div>
+      </header>
+
+      <section class="request-card">
+        <div class="request-line">
+          <select id="methodSelect" class="method-select">
+            <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option>
+            <option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
+          </select>
+          <input id="urlInput" class="url-input" placeholder="https://api.example.com/v1/users">
+          <button id="sendBtn" class="primary send">发送</button>
+        </div>
+        <div class="request-options">
+          <label class="decrypt-option"><input id="decryptResponseInput" type="checkbox" checked> 自动解密响应</label>
+          <label>超时 <input id="timeoutInput" type="number" min="1" max="300" value="30"> 秒</label>
+        </div>
+
+        <nav class="tabs" id="requestTabs">
+          <button data-tab="params" class="active">查询参数 <span id="paramsCount" class="badge">0</span></button>
+          <button data-tab="headers">请求头 <span id="headersCount" class="badge">0</span></button>
+          <button data-tab="body" id="bodyTabBtn">请求体</button>
+        </nav>
+
+        <div class="tab-panel active" data-panel="params">
+          <p class="hint">对应 requests 的 <code>params=</code>，参数会拼接到 URL 查询字符串。</p>
+          <div id="paramsEditor" class="kv-editor"></div>
+          <button class="add-row" data-add="params">＋ 添加参数</button>
+        </div>
+        <div class="tab-panel" data-panel="headers">
+          <p class="hint">对应 requests 的 <code>headers=</code>。</p>
+          <div id="headersEditor" class="kv-editor"></div>
+          <button class="add-row" data-add="headers">＋ 添加请求头</button>
+        </div>
+        <div class="tab-panel" data-panel="body">
+          <div class="body-types" id="bodyTypes">
+            <label><input type="radio" name="bodyType" value="none" checked> 无</label>
+            <label><input type="radio" name="bodyType" value="json"> JSON</label>
+            <label><input type="radio" name="bodyType" value="form"> 表单</label>
+            <label><input type="radio" name="bodyType" value="raw"> 原始文本</label>
+          </div>
+          <div id="bodyNone" class="body-pane empty-state">此请求不携带请求体</div>
+          <div id="bodyForm" class="body-pane hidden"><p class="hint">对应 <code>data={...}</code>，使用 application/x-www-form-urlencoded。</p><div id="formEditor" class="kv-editor"></div><button class="add-row" data-add="form">＋ 添加字段</button></div>
+          <div id="bodyRaw" class="body-pane hidden"><textarea id="rawBody" spellcheck="false" placeholder='{"name": "Alice"}'></textarea></div>
+        </div>
+      </section>
+
+      <section class="response-card">
+        <header class="response-head">
+          <h2>响应</h2>
+          <div id="responseMeta" class="response-meta muted">发送请求后将在这里显示结果</div>
+        </header>
+        <nav class="tabs response-tabs" id="responseTabs">
+          <button data-response-tab="body" class="active">响应体</button>
+          <button data-response-tab="headers">响应头 <span id="responseHeadersCount" class="badge">0</span></button>
+        </nav>
+        <div id="responseBody" class="response-content"><div class="response-placeholder"><span>↗</span><p>输入请求地址，然后点击“发送”</p></div></div>
+        <div id="responseHeaders" class="response-content hidden"></div>
+      </section>
+    </main>
+  </div>
+  <div id="importModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card">
+      <header class="modal-head">
+        <div><h2 id="importTitle">一键导入请求日志</h2><p>支持 <code>After request [METHOD /path, headers=[...], payload={...}]</code> 格式</p></div>
+        <button class="modal-close" data-close-modal aria-label="关闭">×</button>
+      </header>
+      <textarea id="importText" spellcheck="false" placeholder="粘贴完整请求日志……"></textarea>
+      <div class="import-notes">
+        <span>自动识别请求方式、URL、请求头、查询参数和 JSON payload</span>
+        <span>日志只在当前浏览器中解析</span>
+      </div>
+      <footer class="modal-actions">
+        <button class="ghost" data-close-modal>取消</button>
+        <button id="confirmImportBtn" class="primary modal-primary">解析并导入</button>
+      </footer>
+    </div>
+  </div>
+  <div id="toast" class="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
