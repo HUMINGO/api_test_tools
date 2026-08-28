@@ -145,14 +145,14 @@ function renderResponse(response) {
   $('#responseBody').innerHTML = `<pre>${escapeHtml(formattedBody(response))}${response.truncated ? '\n\n[内容超过 10 MB，已截断]' : ''}</pre>`;
   $('#responseHeadersCount').textContent = response.headers.length;
   $('#responseHeaders').innerHTML = `<table class="header-table">${response.headers.map(([k,v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join('')}</table>`;
-  $('#copyResponseBtn').disabled = false;
+  $('#copyResponseBtn').setAttribute('aria-disabled', 'false');
 }
 function resetResponse() {
   state.response = null;
   $('#responseMeta').className = 'response-meta muted';
   $('#responseMeta').textContent = '发送请求后将在这里显示结果';
   $('#responseHeadersCount').textContent = '0';
-  $('#copyResponseBtn').disabled = true;
+  $('#copyResponseBtn').setAttribute('aria-disabled', 'true');
   $('#responseBody').innerHTML = '<div class="response-placeholder"><span>↗</span><p>输入请求地址，然后点击“发送”</p></div>';
   $('#responseHeaders').innerHTML = '';
   $('#responseBody').classList.remove('hidden');
@@ -162,19 +162,30 @@ function resetResponse() {
 function formatBytes(bytes) { if (bytes < 1024) return `${bytes} B`; if (bytes < 1048576) return `${(bytes/1024).toFixed(1)} KB`; return `${(bytes/1048576).toFixed(1)} MB`; }
 
 async function copyResponseBody() {
-  if (!state.response) return;
-  const content = formattedBody(state.response);
+  const content = state.response ? formattedBody(state.response) : $('#responseBody pre')?.textContent;
+  if (!content) return toast('暂无可复制的响应体', true);
+  let copied = false;
   try {
-    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(content);
-    else {
+    if (navigator.clipboard?.writeText) {
+      try { await navigator.clipboard.writeText(content); copied = true; } catch {}
+    }
+    if (!copied) {
       const textarea = document.createElement('textarea');
-      textarea.value = content; textarea.style.position = 'fixed'; textarea.style.opacity = '0';
-      document.body.appendChild(textarea); textarea.select();
-      if (!document.execCommand('copy')) throw new Error('浏览器拒绝复制');
+      textarea.value = content;
+      textarea.setAttribute('readonly', '');
+      textarea.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(textarea);
+      textarea.focus(); textarea.select();
+      copied = document.execCommand('copy');
       textarea.remove();
     }
-    toast('响应体已复制');
-  } catch { toast('复制失败，请检查浏览器剪贴板权限', true); }
+    if (!copied) throw new Error('浏览器拒绝复制');
+    const button = $('#copyResponseBtn');
+    const oldText = button.textContent;
+    button.textContent = '✓ 已复制'; button.classList.add('copied');
+    setTimeout(() => { button.textContent = oldText; button.classList.remove('copied'); }, 1200);
+    toast('响应体已复制到剪贴板');
+  } catch { toast('复制失败，请允许当前页面访问剪贴板', true); }
 }
 
 async function sendRequest() {
